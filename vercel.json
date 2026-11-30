@@ -1,6 +1,6 @@
 {
   "functions": {
-    "api/correct.js": { "maxDuration": 60 },
+    "api/correct.js": { "maxDuration": 180 },
     "api/transcribe.js": { "maxDuration": 60 },
     "api/followup.js": { "maxDuration": 30 }
   }

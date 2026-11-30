@@ -8,9 +8,10 @@
 
 const DEFAULT_TRANSCRIBE_MODEL = "google/gemini-2.5-flash";
 
-// Base64 length cap. 5 minutes of 48 kbps mono mp3 is ~1.8 MB of audio,
-// ~2.4 MB once base64-encoded — this cap leaves room while staying under
-// Vercel's request body limit (4.5 MB).
+// Base64 length cap, per request. The browser sends a long recording (up to
+// 25 min) as pieces of at most 5 minutes: 5 min of 48 kbps mono mp3 is
+// ~1.8 MB of audio, ~2.4 MB base64 — this cap leaves room while staying
+// under Vercel's request body limit (4.5 MB).
 const MAX_AUDIO_BASE64_LENGTH = 4 * 1024 * 1024;
 
 const TRANSCRIBE_INSTRUCTIONS = `Transcribe this audio recording.
@@ -39,7 +40,7 @@ module.exports = async function handler(req, res) {
     return;
   }
   if (audioBase64.length > MAX_AUDIO_BASE64_LENGTH) {
-    res.status(413).json({ error: "Recording too long. Keep it under 5 minutes." });
+    res.status(413).json({ error: "Audio piece too long (max 5 minutes per piece)." });
     return;
   }
 

@@ -7,7 +7,7 @@
 const { jsonrepair } = require("jsonrepair");
 
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
-const MAX_TEXT = 8000;
+const MAX_TEXT = 30000; // a 25-minute spoken entry is ~15–20k characters
 
 const LANG_NAMES = { en: "English", fr: "French", es: "Spanish" };
 
@@ -241,7 +241,7 @@ async function callOpenRouter(messages) {
     model: process.env.OPENROUTER_MODEL || DEFAULT_MODEL,
     messages,
     temperature: 0.5,
-    max_tokens: 12000
+    max_tokens: 16000
   };
   let r = await postOpenRouter(Object.assign({}, base, {
     tools: [REVIEW_TOOL],

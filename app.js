@@ -255,7 +255,15 @@
 
   recordButton.addEventListener("click", function () {
     if (recordingPhase === "idle") startRecording();
-    else if (recordingPhase === "recording") finishRecording();
+    else if (recordingPhase === "recording") {
+      // Minimum 5 minutes: a tap before that only says how long is left
+      var left = Recorder.MIN_SECONDS - Recorder.elapsed();
+      if (left > 0) {
+        setRecStatus("¡Sigue hablando! Faltan " + formatClock(left) + " para llegar al mínimo de 5 min.");
+        return;
+      }
+      finishRecording();
+    }
     // "busy": ignore taps while encoding/transcribing
   });
 
@@ -269,7 +277,7 @@
       });
       recordingPhase = "recording";
       recordButton.classList.add("recording");
-      setRecStatus("Grabando… toca otra vez para terminar (máx. 5 min).");
+      setRecStatus("Grabando… habla entre 5 y 25 min. Toca otra vez para terminar.");
     } catch (e) {
       recordingPhase = "idle";
       if (e && (e.name === "NotAllowedError" || e.name === "NotFoundError")) {
@@ -288,20 +296,26 @@
     setRecStatus("Transcribiendo…");
     try {
       var recorded = await Recorder.stop();
-      if (recorded.seconds < 2) {
-        setRecStatus("Demasiado corto. Toca el botón y cuenta tu día.");
-        return;
+      // Long recordings come in 5-minute pieces: transcribe them in order
+      // and stitch the text back together.
+      var parts = [];
+      for (var i = 0; i < recorded.pieces.length; i++) {
+        if (recorded.pieces.length > 1) {
+          setRecStatus("Transcribiendo… (" + (i + 1) + "/" + recorded.pieces.length + ")");
+        }
+        var resp = await fetch("/api/transcribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ audio: recorded.pieces[i], format: "mp3" })
+        });
+        var data = await resp.json().catch(function () { return {}; });
+        if (!resp.ok) {
+          throw new Error(data.error || ("Error " + resp.status));
+        }
+        var piece = String(data.text || "").trim();
+        if (piece) parts.push(piece);
       }
-      var resp = await fetch("/api/transcribe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ audio: recorded.base64, format: "mp3", seconds: Math.round(recorded.seconds) })
-      });
-      var data = await resp.json().catch(function () { return {}; });
-      if (!resp.ok) {
-        throw new Error(data.error || ("Error " + resp.status));
-      }
-      var transcript = String(data.text || "").trim();
+      var transcript = parts.join(" ").trim();
       if (!transcript) throw new Error("No se oyó nada claro. Prueba otra vez.");
       // append, so you can record in several takes
       entryEl.value = entryEl.value.trim() ? entryEl.value.trim() + "\n\n" + transcript : transcript;

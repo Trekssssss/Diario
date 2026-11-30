@@ -4,7 +4,8 @@
 
    Usage from app.js:
      await Recorder.start({ onTick: fn(seconds), onAutoStop: fn })
-     const { base64, seconds } = await Recorder.stop()
+     const { pieces, seconds } = await Recorder.stop()   // pieces: [base64 mp3, …]
+     Recorder.elapsed()  // seconds recorded so far
      Recorder.cancel()   // throw the recording away (e.g. leaving the screen)
 */
 (function () {
@@ -13,7 +14,12 @@
   var LAME_URL = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js";
   var TARGET_SAMPLE_RATE = 16000;
   var MP3_KBPS = 48;
-  var MAX_SECONDS = 300; // 5 minutes
+  var MIN_SECONDS = 5 * 60;  // you can't stop before 5 minutes
+  var MAX_SECONDS = 25 * 60; // auto-stop at 25 minutes
+  // Long recordings are sent as several mp3 pieces of at most 5 minutes
+  // (~2.4 MB base64 each), so every /api/transcribe request stays under
+  // Vercel's 4.5 MB body limit and the model's output limit.
+  var PIECE_SECONDS = 5 * 60;
 
   // ---------- load the mp3 encoder once, on demand ----------
   var lamePromise = null;
@@ -106,15 +112,18 @@
     recording.audioContext.close().catch(function () {});
   }
 
-  function encodeMp3(chunks) {
-    var encoder = new window.lamejs.Mp3Encoder(1, TARGET_SAMPLE_RATE, MP3_KBPS);
-    var FRAME = 1152; // mp3 frame size in samples
-
+  function joinChunks(chunks) {
     var totalSamples = 0;
     chunks.forEach(function (c) { totalSamples += c.length; });
     var allSamples = new Int16Array(totalSamples);
     var offset = 0;
     chunks.forEach(function (c) { allSamples.set(c, offset); offset += c.length; });
+    return allSamples;
+  }
+
+  function encodeMp3(allSamples) {
+    var encoder = new window.lamejs.Mp3Encoder(1, TARGET_SAMPLE_RATE, MP3_KBPS);
+    var FRAME = 1152; // mp3 frame size in samples
 
     var mp3Parts = [];
     for (var i = 0; i < allSamples.length; i += FRAME) {
@@ -140,9 +149,20 @@
     var recording = activeRecording;
     activeRecording = null;
     releaseHardware(recording);
-    var mp3Blob = encodeMp3(recording.chunks);
-    var base64 = await blobToBase64(mp3Blob);
-    return { base64: base64, seconds: recording.seconds, bytes: mp3Blob.size };
+    var allSamples = joinChunks(recording.chunks);
+    var samplesPerPiece = PIECE_SECONDS * TARGET_SAMPLE_RATE;
+    var pieces = [];
+    var bytes = 0;
+    for (var start = 0; start < allSamples.length; start += samplesPerPiece) {
+      var mp3Blob = encodeMp3(allSamples.subarray(start, start + samplesPerPiece));
+      bytes += mp3Blob.size;
+      pieces.push(await blobToBase64(mp3Blob));
+    }
+    return { pieces: pieces, seconds: recording.seconds, bytes: bytes };
+  }
+
+  function elapsed() {
+    return activeRecording ? activeRecording.seconds : 0;
   }
 
   function cancel() {
@@ -152,5 +172,8 @@
     releaseHardware(recording);
   }
 
-  window.Recorder = { start: start, stop: stop, cancel: cancel, MAX_SECONDS: MAX_SECONDS };
+  window.Recorder = {
+    start: start, stop: stop, cancel: cancel, elapsed: elapsed,
+    MIN_SECONDS: MIN_SECONDS, MAX_SECONDS: MAX_SECONDS
+  };
 })();
