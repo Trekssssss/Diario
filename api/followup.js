@@ -1,7 +1,7 @@
 // Vercel serverless function: POST /api/followup
 // The student taps "Preguntar" under one correction and asks a question about it.
 // Returns { answer }: short plain text in the feedback language.
-// Same passcode and OpenRouter key as /api/correct.
+// Same OpenRouter key as /api/correct.
 
 const DEFAULT_MODEL = "anthropic/claude-haiku-5.5";
 const LANG_NAMES = { en: "English", fr: "French", es: "Spanish" };
@@ -35,12 +35,8 @@ module.exports = async function handler(req, res) {
     res.status(405).json({ error: "Use POST" });
     return;
   }
-  if (!process.env.OPENROUTER_API_KEY || !process.env.APP_PASSCODE) {
-    res.status(500).json({ error: "Server not configured: set OPENROUTER_API_KEY and APP_PASSCODE in Vercel." });
-    return;
-  }
-  if (req.headers["x-passcode"] !== process.env.APP_PASSCODE) {
-    res.status(401).json({ error: "Wrong passcode" });
+  if (!process.env.OPENROUTER_API_KEY) {
+    res.status(500).json({ error: "Server not configured: set OPENROUTER_API_KEY in Vercel." });
     return;
   }
 

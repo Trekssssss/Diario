@@ -17,11 +17,10 @@ Cards are picked in this order: words you wrote in English/French → words you 
 1. **Vercel**: vercel.com → *Add New… → Project* → import this GitHub repo. Framework preset: **Other**. No build command.
 2. Before clicking *Deploy*, open **Environment Variables** and add:
    - `OPENROUTER_API_KEY` = your OpenRouter key
-   - `APP_PASSCODE` = any word you choose (stops strangers from spending your credits)
    - optional `OPENROUTER_MODEL` = any OpenRouter model id (default `anthropic/claude-haiku-5.5`, under 1 cent per entry)
    - optional `OPENROUTER_TRANSCRIBE_MODEL` = audio-capable model for voice entries (default `google/gemini-2.5-flash`, well under 1 cent per recording)
 3. Deploy, open the URL in Safari → Share → **Add to Home Screen** (this also stops Safari from clearing your journal).
-4. In the app, go to **Ajustes**: type your passcode and the **exact name of your Anki deck** (e.g. `Español`).
+4. In the app, go to **Ajustes**: set the **exact name of your Anki deck** (e.g. `Español`).
 
 If you change an environment variable later, redeploy (Deployments → ⋯ → Redeploy).
 

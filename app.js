@@ -8,7 +8,7 @@
   var KEY = "diario.v1";
   var DEFAULT_FOCUS = { grammar: true, verbs: true, spelling: true, vocabulary: true, style: true };
   var DEFAULT_SETTINGS = {
-    passcode: "", deckName: "Español", nCards: 5, level: "B1", feedbackLang: "en",
+    deckName: "Español", nCards: 5, level: "B1", feedbackLang: "en",
     country: "mx", focus: Object.assign({}, DEFAULT_FOCUS)
   };
 
@@ -190,15 +190,6 @@
   function showError(msg) { var el = $("error"); el.textContent = msg; el.classList.remove("hidden"); }
   function clearError() { $("error").classList.add("hidden"); }
 
-  // Settings must contain the passcode before any server call (correct or transcribe).
-  function requirePasscode() {
-    if (state.settings.passcode) return true;
-    showView("settings");
-    $("settings-saved").textContent = "Primero pon tu código de acceso.";
-    $("set-passcode").focus();
-    return false;
-  }
-
   // The focus keys the student keeps switched on; an empty selection means "everything".
   function selectedFocusKeys() {
     var keys = Object.keys(DEFAULT_FOCUS).filter(function (k) { return state.settings.focus[k]; });
@@ -211,14 +202,13 @@
     var text = entryEl.value.trim();
     clearError();
     if (countWords(text) < 5) { showError("Escribe o dicta un poco más primero."); return; }
-    if (!requirePasscode()) return;
     $("btn-correct").disabled = true;
     $("loading").classList.remove("hidden");
     $("result").innerHTML = "";
     try {
       var resp = await fetch("/api/correct", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-passcode": state.settings.passcode },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           text: text,
           nCards: state.settings.nCards,
@@ -231,7 +221,6 @@
       });
       var data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
-        if (resp.status === 401) throw new Error("Código de acceso incorrecto (Ajustes).");
         throw new Error(data.error || ("Error " + resp.status));
       }
       var entry = {
@@ -271,7 +260,6 @@
   });
 
   async function startRecording() {
-    if (!requirePasscode()) return;
     recordingPhase = "busy";
     setRecStatus("Preparando el micrófono…");
     try {
@@ -306,12 +294,11 @@
       }
       var resp = await fetch("/api/transcribe", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-passcode": state.settings.passcode },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ audio: recorded.base64, format: "mp3", seconds: Math.round(recorded.seconds) })
       });
       var data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
-        if (resp.status === 401) throw new Error("Código de acceso incorrecto (Ajustes).");
         throw new Error(data.error || ("Error " + resp.status));
       }
       var transcript = String(data.text || "").trim();
@@ -444,14 +431,13 @@
     var question = textarea.value.trim();
     errorEl.textContent = "";
     if (question.length < 3) return;
-    if (!requirePasscode()) return;
     sendButton.disabled = true;
     sendButton.textContent = "Pensando…";
     try {
       var mistake = entry.result.mistakes[index];
       var resp = await fetch("/api/followup", {
         method: "POST",
-        headers: { "Content-Type": "application/json", "x-passcode": state.settings.passcode },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: question,
           mistake: {
@@ -467,7 +453,6 @@
       });
       var data = await resp.json().catch(function () { return {}; });
       if (!resp.ok) {
-        if (resp.status === 401) throw new Error("Código de acceso incorrecto (Ajustes).");
         throw new Error(data.error || ("Error " + resp.status));
       }
       mistake.followups = mistake.followups || [];
@@ -797,7 +782,6 @@
   // ---------- settings ----------
   function renderSettings() {
     var s = state.settings;
-    $("set-passcode").value = s.passcode;
     $("set-country").value = s.country;
     $("set-deck").value = s.deckName;
     $("set-ncards").value = String(s.nCards);
@@ -813,7 +797,6 @@
     if (noneChecked) Object.keys(focus).forEach(function (k) { focus[k] = true; });
 
     state.settings = {
-      passcode: $("set-passcode").value.trim(),
       deckName: $("set-deck").value.trim() || "Español",
       nCards: parseInt($("set-ncards").value, 10) || 5,
       level: $("set-level").value,

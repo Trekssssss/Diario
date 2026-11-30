@@ -26,12 +26,8 @@ module.exports = async function handler(req, res) {
     res.status(405).json({ error: "Use POST" });
     return;
   }
-  if (!process.env.OPENROUTER_API_KEY || !process.env.APP_PASSCODE) {
-    res.status(500).json({ error: "Server not configured: set OPENROUTER_API_KEY and APP_PASSCODE in Vercel." });
-    return;
-  }
-  if (req.headers["x-passcode"] !== process.env.APP_PASSCODE) {
-    res.status(401).json({ error: "Wrong passcode" });
+  if (!process.env.OPENROUTER_API_KEY) {
+    res.status(500).json({ error: "Server not configured: set OPENROUTER_API_KEY in Vercel." });
     return;
   }
 
